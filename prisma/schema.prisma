@@ -1,0 +1,205 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  username    String   @unique
+  password    String
+  email       String?
+  role        String   @default("admin")
+  displayName String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CompanySettings {
+  id          String   @id @default("default")
+  companyName String   @default("Tawakkal Tech")
+  logo        String?
+  currency    String   @default("PKR")
+  taxRate     Float    @default(0)
+  address     String?
+  phone       String?
+  email       String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Supplier {
+  id        String     @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  purchases Purchase[]
+  products  Product[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  sales     Sale[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id            String         @id @default(cuid())
+  name          String
+  sku           String         @unique
+  categoryId    String?
+  category      Category?      @relation(fields: [categoryId], references: [id])
+  purchasePrice Float          @default(0)
+  sellingPrice  Float          @default(0)
+  stock         Int            @default(0)
+  minStock      Int            @default(5)
+  supplierId    String?
+  supplier      Supplier?      @relation(fields: [supplierId], references: [id])
+  barcode       String?
+  status        String         @default("active")
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Sale {
+  id            String     @id @default(cuid())
+  invoiceNumber String     @unique
+  customerId    String?
+  customer      Customer?  @relation(fields: [customerId], references: [id])
+  date          DateTime
+  subtotal      Float
+  discount      Float      @default(0)
+  tax           Float      @default(0)
+  total         Float
+  paymentMethod String
+  paidAmount    Float      @default(0)
+  notes         String?
+  items         SaleItem[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model SaleItem {
+  id           String  @id @default(cuid())
+  saleId       String
+  sale         Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product @relation(fields: [productId], references: [id])
+  quantity     Int
+  sellingPrice Float
+  discount     Float   @default(0)
+  tax          Float   @default(0)
+  total        Float
+}
+
+model Purchase {
+  id            String         @id @default(cuid())
+  invoiceNumber String         @unique
+  supplierId    String?
+  supplier      Supplier?      @relation(fields: [supplierId], references: [id])
+  date          DateTime
+  total         Float
+  paidAmount    Float          @default(0)
+  notes         String?
+  items         PurchaseItem[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model PurchaseItem {
+  id            String   @id @default(cuid())
+  purchaseId    String
+  purchase      Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id])
+  productName   String
+  quantity      Int
+  purchasePrice Float
+  sellingPrice  Float
+  total         Float
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String
+  amount      Float
+  description String?
+  billNumber  String?
+  date        DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Account {
+  id           String            @id @default(cuid())
+  name         String
+  type         String
+  balance      Float             @default(0)
+  transactions CashTransaction[]
+}
+
+model CashTransaction {
+  id               String   @id @default(cuid())
+  accountId        String
+  account          Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type             String
+  amount           Float
+  description      String?
+  relatedAccountId String?
+  date             DateTime
+  createdAt        DateTime @default(now())
+}
+
+model LedgerAccount {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  type          String
+  balance       Float          @default(0)
+  debitEntries  JournalEntry[] @relation("DebitAccount")
+  creditEntries JournalEntry[] @relation("CreditAccount")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model JournalEntry {
+  id              String        @id @default(cuid())
+  date            DateTime
+  description     String
+  reference       String?
+  debitAccountId  String
+  debitAccount    LedgerAccount @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  creditAccountId String
+  creditAccount   LedgerAccount @relation("CreditAccount", fields: [creditAccountId], references: [id])
+  amount          Float
+  createdAt       DateTime      @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
